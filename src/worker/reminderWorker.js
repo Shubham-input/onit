@@ -9,7 +9,7 @@ export function startReminderWorker(bot) {
             });
 
             for (const reminder of dueReminders){
-                await bot.api.sendMessage(reminder.chatId, "Checking in how is it going?");
+                await bot.api.sendMessage(reminder.chatId, `Reminder : ${reminder.note}`);
                 reminder.status = "sent";
                 await reminder.save();
             }
