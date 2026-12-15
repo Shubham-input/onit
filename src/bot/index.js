@@ -1,7 +1,11 @@
+import dns from "node:dns";
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
+
+
 import {Bot} from "grammy";
 import {mongoose} from "mongoose";
-import { Reminder } from "../models/reminder.js";
 import { startReminderWorker } from "../worker/reminderWorker.js";
+import {createReminder, listReminders, cancelReminder} from "../actions/reminders.js"
 
 const bot = new Bot(process.env.BOT_TOKEN);
 
@@ -16,20 +20,14 @@ bot.command("remind", async (ctx) => {
         await ctx.reply("Use it like this: /remind 5 proofread the report")
         return;
     }
-    await Reminder.create({
-        chatId: ctx.chat.id,
-        sendAt : new Date(Date.now() + minutes * 60_000),
-        note,
-    });
+    await createReminder(ctx.chat.id, minutes, note);
 
 
     await ctx.reply(`Okay, in ${minutes} min: ${note}`);
 });
+
 bot.command("list", async (ctx) =>{
-    const reminders = await Reminder.find({
-        chatId : ctx.chat.id,
-        status : "pending",
-    }).sort({sendAt : 1});
+    const reminders = await listReminders(ctx.chat.id)
 
     if (reminders.length === 0){
         await ctx.reply("Nothing pending.");
@@ -44,6 +42,14 @@ bot.command("list", async (ctx) =>{
     });
 
     await ctx.reply(lines.join("\n"));
+});
+
+bot.command("cancel", async(ctx) =>{
+    const cancelled = await cancelReminder(ctx.chat.id, Number(ctx.match));
+    
+    await ctx.reply(
+        cancelled? `Cancelled :${cancelled.note}` : "Use /list then /cancel <number>"
+    )
 });
 
 bot.on("message:text", (ctx) => ctx.reply(`You said ${ctx.message.text}`));
